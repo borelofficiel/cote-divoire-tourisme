@@ -3,11 +3,12 @@ import { ArrowLeft, Search, Menu, X, MapPin, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BottomNav } from './BottomNav';
 import { BrandSignature } from './BrandLogo';
+import { SearchBar } from './SearchBar';
 import { CatalogCard, openCatalogItem } from './CatalogCard';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import {
   CATEGORIES, CATEGORY_LIST, CITIES, Category, CatalogItem, CityInfo,
-  filterCatalog, getCity, itemsInCity, searchCities,
+  filterCatalog, getCity, itemsInCity, searchCities, suggest,
 } from '../data/catalog';
 
 interface DestinationsPageProps {
@@ -118,22 +119,15 @@ export function DestinationsPage({ language, onBack, onNavigate, onOpenMenu, ini
 
         {/* Filtres de la ville */}
         <div className="sticky top-0 z-20 space-y-3 border-b border-orange-100 bg-[#FFF6EB]/95 px-6 py-4 backdrop-blur">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
-              value={itemQuery}
-              onChange={e => setItemQuery(e.target.value)}
-              placeholder={`Rechercher à ${city.name}…`}
-              className="w-full rounded-xl bg-white py-2.5 pl-10 pr-10 text-sm text-gray-800 ring-1 ring-orange-200 focus:outline-none focus:ring-2 focus:ring-[#FF8C00]"
-            />
-            {itemQuery && (
-              <button onClick={() => setItemQuery('')} aria-label="Effacer" className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-100">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
+          <SearchBar
+            size="md"
+            value={itemQuery}
+            onSearch={setItemQuery}
+            getSuggestions={d => suggest(d, itemsInCity(city.name), 6, false)}
+            onPick={sug => sug.item && openCatalogItem(onNavigate, sug.item, 'destinations')}
+            placeholder={`Rechercher à ${city.name}…`}
+          />
+          <div className="scrollbar-hide edge-fade -mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
             <button className={chip(!category)} onClick={() => { setCategory(null); setSubCategory(null); }}>Tout</button>
             {availableCats.map(cat => (
               <button key={cat} className={chip(category === cat)} onClick={() => { setCategory(category === cat ? null : cat); setSubCategory(null); }}>
@@ -142,7 +136,7 @@ export function DestinationsPage({ language, onBack, onNavigate, onOpenMenu, ini
             ))}
           </div>
           {availableSubs.length > 1 && (
-            <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
+            <div className="scrollbar-hide edge-fade -mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
               {availableSubs.map(sub => (
                 <button
                   key={sub}
@@ -206,22 +200,19 @@ export function DestinationsPage({ language, onBack, onNavigate, onOpenMenu, ini
         <p className="mb-4 mt-6 text-[clamp(1.6rem,6vw,2.1rem)] leading-[1.05] tracking-[-0.02em]">
           {CITIES.length} villes, de la lagune à la savane.
         </p>
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            placeholder="Ville ou région (ex. san pedro, Poro, littoral)…"
-            value={cityQuery}
-            onChange={e => setCityQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && cities.length === 1) openCity(cities[0].name); }}
-            className="w-full rounded-xl bg-white py-3 pl-12 pr-11 text-gray-800 focus:outline-none focus:ring-2 focus:ring-white/60"
-          />
-          {cityQuery && (
-            <button onClick={() => setCityQuery('')} aria-label="Effacer" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-100">
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          value={cityQuery}
+          onSearch={q => {
+            setCityQuery(q);
+            const found = searchCities(q);
+            if (q && found.length === 1) openCity(found[0].name);
+          }}
+          getSuggestions={d =>
+            searchCities(d).slice(0, 6).map(c => ({ kind: 'city' as const, label: c.name, sub: `${c.region} · ${c.tagline}`, city: c.name }))
+          }
+          onPick={sug => sug.city && openCity(sug.city)}
+          placeholder="Ville ou région (ex. san pedro, Poro, littoral)…"
+        />
       </div>
 
       <div className="space-y-8 px-6 py-6">

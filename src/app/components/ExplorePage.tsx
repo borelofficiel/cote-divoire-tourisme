@@ -1,9 +1,14 @@
-import { ArrowLeft, Search, Menu, X, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowLeft, Menu, X, MapPin, ChevronDown, LayoutGrid, Landmark, PartyPopper, BedDouble,
+  UtensilsCrossed, Car, Compass, Check,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BottomNav } from './BottomNav';
 import { BrandSignature } from './BrandLogo';
 import { CatalogCard, openCatalogItem } from './CatalogCard';
-import { CATEGORIES, CATEGORY_LIST, CITIES, Category, filterCatalog } from '../data/catalog';
+import { SearchBar } from './SearchBar';
+import { CATEGORIES, CATEGORY_LIST, CITIES, Category, CityInfo, filterCatalog, itemsInCity, suggest } from '../data/catalog';
 
 export interface ExploreFilters {
   city?: string | null;
@@ -22,16 +27,32 @@ interface ExplorePageProps {
   onRemember?: (filters: ExploreFilters) => void;
 }
 
-const chip = (active: boolean) =>
-  `shrink-0 rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-    active ? 'bg-[#FF8C00] text-white shadow-sm' : 'bg-white text-gray-700 ring-1 ring-orange-200 hover:bg-orange-50'
-  }`;
+const CATEGORY_ICONS: Record<Category, typeof Landmark> = {
+  'Activités à découvrir': Landmark,
+  'Festivals & événements': PartyPopper,
+  'Hébergements': BedDouble,
+  'Restauration': UtensilsCrossed,
+  'Locations de véhicules': Car,
+  'Facilitateurs de voyages': Compass,
+};
+
+const SHORT_LABEL: Record<Category, string> = {
+  'Activités à découvrir': 'À voir',
+  'Festivals & événements': 'Festivals',
+  'Hébergements': 'Hébergements',
+  'Restauration': 'Restaurants & maquis',
+  'Locations de véhicules': 'Véhicules',
+  'Facilitateurs de voyages': 'Guides & agences',
+};
+
+const ZONES: CityInfo['zone'][] = ['Littoral', 'Centre', 'Ouest', 'Nord', 'Est'];
 
 export function ExplorePage({ language, onBack, onNavigate, onOpenMenu, initialFilters, onRemember }: ExplorePageProps) {
   const [query, setQuery] = useState(initialFilters?.query ?? '');
   const [city, setCity] = useState<string | null>(initialFilters?.city ?? null);
   const [category, setCategory] = useState<Category | null>(initialFilters?.category ?? null);
   const [subCategory, setSubCategory] = useState<string | null>(initialFilters?.subCategory ?? null);
+  const [citySheet, setCitySheet] = useState(false);
 
   useEffect(() => {
     onRemember?.({ query, city, category, subCategory });
@@ -42,7 +63,13 @@ export function ExplorePage({ language, onBack, onNavigate, onOpenMenu, initialF
     [query, city, category, subCategory],
   );
 
-  const activeCount = [query.trim(), city, category, subCategory].filter(Boolean).length;
+  // Les suggestions suivent les filtres déjà choisis (ville, catégorie)
+  const getSuggestions = useCallback(
+    (draft: string) => suggest(draft, filterCatalog({ city, category, subCategory }), 7, !city),
+    [city, category, subCategory],
+  );
+
+  const activeCount = [query, city, category, subCategory].filter(Boolean).length;
   const reset = () => {
     setQuery('');
     setCity(null);
@@ -58,9 +85,9 @@ export function ExplorePage({ language, onBack, onNavigate, onOpenMenu, initialF
   return (
     <div className="min-h-screen bg-[#FFF6EB] pb-24">
       {/* En-tête */}
-      <div className="bg-[#FF8C00] px-6 pb-5 pt-6 text-white">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+      <div className="bg-[#FF8C00] px-5 pb-5 pt-6 text-white">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
             <button onClick={onBack} aria-label="Retour" className="rounded-full bg-white/20 p-2 transition-colors hover:bg-white/30">
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -71,85 +98,109 @@ export function ExplorePage({ language, onBack, onNavigate, onOpenMenu, initialF
           </button>
         </div>
 
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            placeholder="Ville, lieu, maquis, festival, plat…"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            className="w-full rounded-xl bg-white py-3 pl-12 pr-11 text-gray-800 focus:outline-none focus:ring-2 focus:ring-white/60"
-          />
-          {query && (
-            <button
-              onClick={() => setQuery('')}
-              aria-label="Effacer la recherche"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          value={query}
+          onSearch={setQuery}
+          getSuggestions={getSuggestions}
+          onPick={s => {
+            if (s.kind === 'city' && s.city) {
+              setCity(s.city);
+              setQuery('');
+            } else if (s.item) {
+              openCatalogItem(onNavigate, s.item, 'explore');
+            }
+          }}
+          placeholder="Ville, lieu, maquis, festival, plat…"
+        />
       </div>
 
       {/* Filtres */}
-      <div className="sticky top-0 z-20 space-y-3 border-b border-orange-100 bg-[#FFF6EB]/95 px-6 py-4 backdrop-blur">
-        <div>
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.1em] text-gray-500">Ville</p>
-          <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
-            <button className={chip(!city)} onClick={() => setCity(null)}>Toutes</button>
-            {CITIES.map(c => (
-              <button key={c.name} className={chip(city === c.name)} onClick={() => setCity(city === c.name ? null : c.name)}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.1em] text-gray-500">Catégorie</p>
-          <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
-            <button className={chip(!category)} onClick={() => selectCategory(null)}>Tout</button>
-            {CATEGORY_LIST.map(cat => (
-              <button key={cat} className={chip(category === cat)} onClick={() => selectCategory(category === cat ? null : cat)}>
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {category && (
-          <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
-            {CATEGORIES[category].map(sub => (
+      <div className="sticky top-0 z-20 border-b border-orange-100 bg-[#FFF6EB]/95 pb-3 pt-3 backdrop-blur">
+        {/* Ville + catégories sur une seule ligne défilante */}
+        <div className="scrollbar-hide edge-fade flex items-center gap-2 overflow-x-auto px-5 pb-1">
+          <button
+            onClick={() => setCitySheet(true)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm transition-colors ${
+              city ? 'bg-[#FF8C00] text-white shadow-sm' : 'bg-white text-gray-800 ring-1 ring-orange-200'
+            }`}
+          >
+            <MapPin className="h-4 w-4" />
+            {city ?? 'Toutes les villes'}
+            <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+          </button>
+          <span className="h-6 w-px shrink-0 bg-orange-200" />
+          <button
+            onClick={() => selectCategory(null)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm transition-colors ${
+              !category ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 ring-1 ring-orange-200 hover:bg-orange-50'
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4" /> Tout
+          </button>
+          {CATEGORY_LIST.map(cat => {
+            const Icon = CATEGORY_ICONS[cat];
+            const on = category === cat;
+            return (
               <button
-                key={sub}
-                onClick={() => setSubCategory(subCategory === sub ? null : sub)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors ${
-                  subCategory === sub ? 'bg-orange-700 text-white' : 'bg-orange-50 text-[#E07000] hover:bg-orange-100'
+                key={cat}
+                onClick={() => selectCategory(on ? null : cat)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm transition-colors ${
+                  on ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 ring-1 ring-orange-200 hover:bg-orange-50'
                 }`}
               >
-                {sub}
+                <Icon className={`h-4 w-4 ${on ? 'text-[#FFB547]' : 'text-[#FF8C00]'}`} />
+                {SHORT_LABEL[cat]}
               </button>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
+
+        {/* Sous-catégories */}
+        <AnimatePresence initial={false}>
+          {category && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="overflow-hidden"
+            >
+              <div className="scrollbar-hide edge-fade flex gap-2 overflow-x-auto px-5 pt-2">
+                {CATEGORIES[category].map(sub => (
+                  <button
+                    key={sub}
+                    onClick={() => setSubCategory(subCategory === sub ? null : sub)}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors ${
+                      subCategory === sub ? 'bg-[#FF8C00] text-white' : 'bg-orange-100 text-[#C25E00] hover:bg-orange-200'
+                    }`}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Résultats */}
-      <div className="flex items-center justify-between px-6 py-4">
-        <p className="text-sm text-gray-600">
+      {/* Résumé des filtres actifs */}
+      <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
+        <p className="mr-auto text-sm text-gray-600">
           <span className="font-semibold text-gray-900">{results.length}</span> résultat{results.length > 1 ? 's' : ''}
-          {city && <> à <span className="text-gray-900">{city}</span></>}
         </p>
-        {activeCount > 0 && (
-          <button onClick={reset} className="inline-flex items-center gap-1 text-sm text-[#E07000] hover:underline">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Réinitialiser ({activeCount})
+        {query && (
+          <button onClick={() => setQuery('')} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs text-gray-700 ring-1 ring-orange-200">
+            « {query} » <X className="h-3 w-3" />
+          </button>
+        )}
+        {activeCount > 1 && (
+          <button onClick={reset} className="text-xs font-medium text-[#E07000] hover:underline">
+            Tout effacer
           </button>
         )}
       </div>
 
-      <div className="space-y-4 px-6 pb-6">
+      <div className="space-y-4 px-5 py-4">
         {results.length === 0 ? (
           <div className="rounded-2xl bg-white px-6 py-12 text-center ring-1 ring-orange-100">
             <p className="mb-1 text-gray-900">Aucun résultat</p>
@@ -166,6 +217,68 @@ export function ExplorePage({ language, onBack, onNavigate, onOpenMenu, initialF
       </div>
 
       <BrandSignature />
+
+      {/* Choix de la ville */}
+      <AnimatePresence>
+        {citySheet && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end bg-black/50"
+            onClick={() => setCitySheet(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className="mx-auto max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white pb-6"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="sticky top-0 flex items-center justify-between border-b border-orange-100 bg-white px-5 py-4">
+                <h2 className="text-lg text-gray-900">Choisir une ville</h2>
+                <button onClick={() => setCitySheet(false)} aria-label="Fermer" className="rounded-full p-2 hover:bg-gray-100">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="px-5 pt-3">
+                <button
+                  onClick={() => { setCity(null); setCitySheet(false); }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left hover:bg-orange-50"
+                >
+                  <span className="text-gray-900">Toutes les villes</span>
+                  {!city && <Check className="h-4 w-4 text-[#FF8C00]" />}
+                </button>
+                {ZONES.map(zone => (
+                  <div key={zone} className="mt-3">
+                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">{zone}</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {CITIES.filter(c => c.zone === zone).map(c => (
+                        <button
+                          key={c.name}
+                          onClick={() => { setCity(c.name); setCitySheet(false); }}
+                          className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+                            city === c.name ? 'bg-[#FF8C00] text-white' : 'hover:bg-orange-50'
+                          }`}
+                        >
+                          <span>
+                            <span className="block text-sm">{c.name}</span>
+                            <span className={`block text-[11px] ${city === c.name ? 'text-white/80' : 'text-gray-400'}`}>
+                              {itemsInCity(c.name).length} adresses
+                            </span>
+                          </span>
+                          {city === c.name && <Check className="h-4 w-4" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <BottomNav active="home" onNavigate={onNavigate} language={language} />
     </div>

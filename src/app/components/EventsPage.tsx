@@ -3,9 +3,10 @@ import { ArrowLeft, Menu, Search, X, MapPin, CalendarDays, ArrowUpRight } from '
 import { useMemo, useState } from 'react';
 import { BottomNav } from './BottomNav';
 import { BrandSignature } from './BrandLogo';
+import { SearchBar } from './SearchBar';
 import { openCatalogItem } from './CatalogCard';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { CATEGORIES, FESTIVALS, MONTHS, CatalogItem, formatPrice, matchesQuery } from '../data/catalog';
+import { CATEGORIES, FESTIVALS, MONTHS, CatalogItem, formatPrice, matchesQuery, suggest } from '../data/catalog';
 import { photo } from '../data/photos';
 
 interface EventsPageProps {
@@ -112,27 +113,21 @@ export function EventsPage({ language, onBack, onNavigate, onOpenMenu }: EventsP
           <p className="mt-2 max-w-sm text-sm text-white/90">
             Abissa, Popo Carnaval, FEMUA, masques de Man… {FESTIVALS.length} rendez-vous dans tout le pays.
           </p>
-          <div className="relative mt-5">
-            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
+          <div className="mt-5">
+            <SearchBar
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onSearch={setQuery}
+              getSuggestions={d => suggest(d, FESTIVALS, 6, false)}
+              onPick={sug => sug.item && openCatalogItem(onNavigate, sug.item, 'events')}
               placeholder="Festival, ville, danse, masques…"
-              className="w-full rounded-xl bg-white py-3 pl-12 pr-11 text-gray-800 focus:outline-none focus:ring-2 focus:ring-white/60"
             />
-            {query && (
-              <button onClick={() => setQuery('')} aria-label="Effacer" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-100">
-                <X className="h-4 w-4" />
-              </button>
-            )}
           </div>
         </div>
       </div>
 
       {/* Filtres */}
       <div className="sticky top-0 z-20 space-y-3 border-b border-orange-100 bg-[#FFF6EB]/95 px-6 py-4 backdrop-blur">
-        <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
+        <div className="scrollbar-hide edge-fade -mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
           <button className={chip(!month)} onClick={() => setMonth(null)}>Toute l’année</button>
           {MONTHS.map(m => {
             const count = FESTIVALS.filter(f => f.month === m).length;
@@ -143,7 +138,7 @@ export function EventsPage({ language, onBack, onNavigate, onOpenMenu }: EventsP
             );
           })}
         </div>
-        <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
+        <div className="scrollbar-hide edge-fade -mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
           {TYPES.map(t => (
             <button
               key={t}

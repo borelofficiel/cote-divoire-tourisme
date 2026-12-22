@@ -3,9 +3,10 @@ import { ArrowLeft, Menu, Search, X, MapPin, Star, ArrowUpRight } from 'lucide-r
 import { useMemo, useState } from 'react';
 import { BottomNav } from './BottomNav';
 import { BrandSignature } from './BrandLogo';
+import { SearchBar } from './SearchBar';
 import { openCatalogItem } from './CatalogCard';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { CITY_NAMES, MAQUIS, CatalogItem, formatPrice, matchesQuery } from '../data/catalog';
+import { CITY_NAMES, MAQUIS, CatalogItem, formatPrice, matchesQuery, suggest } from '../data/catalog';
 import { PhotoKey, photo } from '../data/photos';
 
 interface MaquisPageProps {
@@ -106,18 +107,14 @@ export function MaquisPage({ language, onBack, onNavigate, onOpenMenu }: MaquisP
           <p className="mt-2 max-w-sm text-sm text-white/90">
             Le maquis, c’est la convivialité ivoirienne : {MAQUIS.length} adresses dans {MAQUIS_CITIES.length} villes, notées de 1 à 3 étoiles pour leurs plats, leur hygiène et leur accueil.
           </p>
-          <div className="relative mt-5">
-            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
+          <div className="mt-5">
+            <SearchBar
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onSearch={setQuery}
+              getSuggestions={d => suggest(d, MAQUIS, 6, false)}
+              onPick={sug => sug.item && openCatalogItem(onNavigate, sug.item, 'maquis')}
               placeholder="Plat, maquis, quartier, ville…"
-              className="w-full rounded-xl bg-white py-3 pl-12 pr-11 text-gray-800 focus:outline-none focus:ring-2 focus:ring-white/60"
             />
-            {query && (
-              <button onClick={() => setQuery('')} aria-label="Effacer" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-100"><X className="h-4 w-4" /></button>
-            )}
           </div>
         </div>
       </div>
@@ -125,7 +122,7 @@ export function MaquisPage({ language, onBack, onNavigate, onOpenMenu }: MaquisP
       {/* Plats emblématiques */}
       <section className="px-6 pt-5">
         <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">Envie de…</h2>
-        <div className="-mx-6 flex gap-3 overflow-x-auto px-6 pb-2 scrollbar-hide">
+        <div className="scrollbar-hide edge-fade -mx-6 flex gap-3 overflow-x-auto px-6 pb-2">
           {DISHES.map(d => {
             const on = query === d.query;
             return (
@@ -142,7 +139,7 @@ export function MaquisPage({ language, onBack, onNavigate, onOpenMenu }: MaquisP
 
       {/* Filtres */}
       <div className="sticky top-0 z-20 space-y-3 border-b border-orange-100 bg-[#FFF6EB]/95 px-6 py-4 backdrop-blur">
-        <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 scrollbar-hide">
+        <div className="scrollbar-hide edge-fade -mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
           <button className={chip(!city)} onClick={() => setCity(null)}>Toutes les villes</button>
           {MAQUIS_CITIES.map(c => (
             <button key={c} className={chip(city === c)} onClick={() => setCity(city === c ? null : c)}>{c}</button>

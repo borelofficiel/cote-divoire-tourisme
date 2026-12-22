@@ -122,7 +122,7 @@ export function BurgerMenu({ isOpen, onClose, onNavigate, language }: BurgerMenu
             {/* Footer */}
             <div className="px-6 py-4 border-t border-gray-200">
               <div className="text-center text-sm text-gray-500">
-                <BrandLogo className="mx-auto w-32" />
+                <BrandLogo className="mx-auto w-32" variant="color" />
                 <p className="text-xs mt-1">Version 1.0.0</p>
               </div>
             </div>

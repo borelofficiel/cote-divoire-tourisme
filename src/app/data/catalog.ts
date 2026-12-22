@@ -343,3 +343,50 @@ export function filterCatalog({ query = '', city, category, subCategory }: Catal
       matchesQuery(i, query),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Suggestions de recherche (comme l'autocomplétion de Google)
+// ---------------------------------------------------------------------------
+export interface Suggestion {
+  kind: 'city' | 'item';
+  label: string;
+  sub: string;
+  city?: string;
+  item?: CatalogItem;
+}
+
+/**
+ * Propose des villes puis des lieux dont le nom commence par la saisie (ou contient un mot qui commence par elle).
+ * `pool` limite les fiches proposées (ex. seulement les maquis).
+ */
+export function suggest(query: string, pool: CatalogItem[] = CATALOG, limit = 7, withCities = true): Suggestion[] {
+  const q = normalize(query);
+  if (q.length < 2) return [];
+  const score = (text: string) => {
+    const t = normalize(text);
+    if (t.startsWith(q)) return 0;
+    if (t.split(' ').some(w => w.startsWith(q))) return 1;
+    if (t.includes(q)) return 2;
+    return -1;
+  };
+  const cities: Suggestion[] = withCities
+    ? CITIES.map(c => ({ c, s: Math.min(...[score(c.name), score(c.region)].map(v => (v < 0 ? 9 : v))) }))
+        .filter(x => x.s < 9)
+        .sort((a, b) => a.s - b.s)
+        .slice(0, 3)
+        .map(({ c }) => ({ kind: 'city' as const, label: c.name, sub: `Ville · ${c.region}`, city: c.name }))
+    : [];
+  const items: Suggestion[] = pool
+    .map(i => ({ i, s: score(i.name) }))
+    .filter(x => x.s >= 0)
+    .sort((a, b) => a.s - b.s || b.i.rating - a.i.rating)
+    .map(({ i }) => ({ kind: 'item' as const, label: i.name, sub: `${i.subCategory} · ${i.city}`, item: i }));
+  // Si aucun nom ne correspond, on propose les fiches qui correspondent au contenu (plat, quartier…)
+  const fallback = items.length
+    ? []
+    : pool
+        .filter(i => matchesQuery(i, query))
+        .slice(0, limit)
+        .map(i => ({ kind: 'item' as const, label: i.name, sub: `${i.subCategory} · ${i.city}`, item: i }));
+  return [...cities, ...items, ...fallback].slice(0, limit);
+}

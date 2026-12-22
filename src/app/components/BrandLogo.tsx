@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import logo from '../../assets/logo-cdt.png';
+import logoColor from '../../assets/logo-cdt.png';
+import logoWhite from '../../assets/logo-cdt-white.png';
 
 export const BRAND_NAME = 'Côte d’Ivoire Tourisme';
 
-/** Logo officiel détouré (fond transparent). La largeur se règle avec className (ex. w-36). */
-export function BrandLogo({ className = 'w-36' }: { className?: string }) {
+/**
+ * Logo officiel détouré (fond transparent). La largeur se règle avec className (ex. w-36).
+ * variant « onOrange » : texte blanc, pour les en-têtes orange ; « color » : original, pour les fonds clairs.
+ */
+export function BrandLogo({ className = 'w-36', variant = 'onOrange' }: { className?: string; variant?: 'onOrange' | 'color' }) {
+  const logo = variant === 'onOrange' ? logoWhite : logoColor;
   const [failed, setFailed] = useState(false);
 
   return (
@@ -29,7 +34,7 @@ export function BrandLogo({ className = 'w-36' }: { className?: string }) {
 export function BrandSignature() {
   return (
     <div className="flex flex-col items-center gap-1 px-6 pb-4 pt-2 opacity-80">
-      <BrandLogo className="w-24" />
+      <BrandLogo className="w-24" variant="color" />
     </div>
   );
 }
