@@ -1,0 +1,10 @@
+{
+  "description": "Discover and plan your trip to Côte d'Ivoire with verified tourist information, itineraries, local experiences, and seamless booking options.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

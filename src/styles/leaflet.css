@@ -1,0 +1,23 @@
+/* Leaflet CSS */
+@import "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+
+/* Custom Leaflet map styling */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  padding: 0;
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  width: auto !important;
+}
+
+.leaflet-popup-tip {
+  display: none;
+}
